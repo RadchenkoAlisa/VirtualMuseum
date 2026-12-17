@@ -1,0 +1,199 @@
+@page "/"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject MuseumService Db
+@inject ProtectedSessionStorage Session
+<PageTitle>Виртуальный музей — пространство открытий</PageTitle>
+
+
+
+@if (authOpen && visitor is null)
+{
+    <section class="auth-panel">
+        <button class="xclose" @onclick="()=>authOpen=false">×</button>
+        <div class="tabs"><button class="@(registerMode?"active":"")" @onclick="SetRegister">Регистрация</button><button class="@(!registerMode?"active":"")" @onclick="SetLogin">Вход</button></div>
+        <h2>@(registerMode ? "Создать аккаунт посетителя" : "Войти в музей")</h2>
+        <EditForm Model="auth" OnValidSubmit="Authenticate">
+            @if(registerMode){<label>Имя<InputText @bind-Value="auth.Name" /></label><label>E-mail<InputText @bind-Value="auth.Email" type="email"/></label>}
+            <label>Логин<InputText @bind-Value="auth.Login"/></label>
+            <label>Пароль<InputText @bind-Value="auth.Password" type="password"/></label>
+            <button class="button" type="submit">@(registerMode?"Зарегистрироваться":"Войти") ↗</button>
+        </EditForm>
+        @if(!string.IsNullOrWhiteSpace(message)){<p class="message">@message</p>}
+    </section>
+}
+@if (adminOpen)
+{
+    <section class="auth-panel admin-login"><button class="xclose" @onclick="()=>adminOpen=false">×</button><h2>Вход администратора</h2><EditForm Model="admin" OnValidSubmit="AdminLogin"><label>Логин<InputText @bind-Value="admin.Login"/></label><label>Пароль<InputText @bind-Value="admin.Password" type="password"/></label><button class="button">Войти в панель</button></EditForm>@if(!string.IsNullOrWhiteSpace(message)){<p class="message">@message</p>}</section>
+}
+
+<main>
+<section class="hero">
+    <div class="hero-copy"><div class="eyebrow">КУЛЬТУРА БЕЗ ГРАНИЦ</div><h1>История оживает<br/>в <i>цифровом</i> пространстве.</h1><p>Откройте коллекции, исследуйте музейные залы и отправляйтесь в виртуальные экскурсии — в любое время и из любой точки мира.</p><a class="button" href="/virtual-tour">Начать виртуальное посещение ↗</a> <a class="outline-button" href="/exhibits">Открыть каталог</a>
+    <div class="stats"><div><b>@Db.Exhibits.Count.ToString("00")</b><span>экспонатов</span></div><div><b>@Db.Tours.Count.ToString("00")</b><span>маршрута</span></div><div><b>@Db.Visitors.Count.ToString("00")</b><span>посетителей</span></div></div></div>
+    <div class="hero-image"><span>ИСТОРИЯ В КАЖДОЙ ДЕТАЛИ</span></div>
+</section>
+<div class="marquee">ИСКУССТВО ✳ ИСТОРИЯ ✳ ОТКРЫТИЯ ✳ ВПЕЧАТЛЕНИЯ ✳ КУЛЬТУРА ✳</div>
+
+<section class="section" id="collection">
+    <div class="section-head"><div><div class="eyebrow">01 — КОЛЛЕКЦИЯ</div><h2>В центре внимания</h2><p>Экспонаты, которые стоит рассмотреть ближе.</p></div>
+    <div class="filters"><input @bind="query" @bind:event="oninput" placeholder="Поиск по названию или описанию"/><select @bind="category"><option value="">Все категории</option>@foreach(var c in Db.Exhibits.Select(x=>x.Category).Distinct().OrderBy(x=>x)){<option value="@c">@c</option>}</select></div></div>
+    <div class="cards">@foreach(var x in visible){<article class="card"><button class="photo" @onclick="()=>selected=x"><img src="@x.ImageUrl" alt="@x.Title"/><span>↗</span></button><div class="meta">@x.Category <span>@x.Period</span></div><h3>@x.Title</h3><p>@x.Description</p><div class="card-actions"><button class="link" @onclick="()=>selected=x">Подробнее →</button><button class="favorite" title="@(visitor is null ? "Войдите, чтобы добавить в избранное" : "Добавить или убрать из избранного")" aria-label="Избранное" @onclick="()=>FavoriteClick(x.Id)">@(visitor?.FavoriteExhibitIds.Contains(x.Id)==true?"♥":"♡")</button></div></article>}</div>
+    @if(!visible.Any()){<div class="empty">По вашему запросу ничего не найдено. Измените поисковую фразу или категорию.</div>}
+</section>
+
+<section class="personal section" id="personal">
+    <div><div class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</div><h2>Ваш музейный маршрут</h2><p>Избранное и запланированные экскурсии сохраняются отдельно для каждого аккаунта.</p></div>
+    @if(visitor is null){<div class="personal-empty">Войдите или зарегистрируйтесь, чтобы собирать избранные экспонаты и планировать посещение.</div>}
+    else {
+        <div class="personal-grid"><div><h3>♥ Избранные экспонаты</h3>@if(!Db.Exhibits.Any(x=>visitor.FavoriteExhibitIds.Contains(x.Id))){<p class="muted">Пока нет избранных экспонатов.</p>}@foreach(var x in Db.Exhibits.Where(x=>visitor.FavoriteExhibitIds.Contains(x.Id))){<div class="personal-item"><span>@x.Title</span><button @onclick="()=>ToggleFavorite(x.Id)">Убрать</button></div>}</div>
+        <div><h3>▣ Мой план экскурсий</h3>@if(!Db.Tours.Any(x=>visitor.PlannedTourIds.Contains(x.Id))){<p class="muted">Вы ещё не запланировали экскурсии.</p>}@foreach(var t in Db.Tours.Where(x=>visitor.PlannedTourIds.Contains(x.Id))){<div class="personal-item"><span>@t.Title · @t.Duration мин.</span><button @onclick="()=>CancelTour(t.Id)">Отменить</button></div>}</div></div>
+    }
+</section>
+
+<section class="dark-section" id="tours"><div class="section-head"><div><div class="eyebrow">02 — ВИРТУАЛЬНЫЕ МАРШРУТЫ</div><h2>Выберите своё путешествие</h2><p>Кураторские экскурсии для разного настроения и интереса.</p></div></div>
+<div class="tourcards">@foreach(var t in Db.Tours){<article><img src="@t.ImageUrl" alt="@t.Title"/><div class="tourbody"><div class="meta">@t.Museum <span>@t.Duration МИН</span></div><h3>@t.Title</h3><p>@t.Description</p><button class="tourbtn" @onclick="()=>Plan(t.Id)">@(visitor?.PlannedTourIds.Contains(t.Id)==true?"Добавлено в план ✓":"Запланировать тур ↗")</button></div></article>}</div>
+@if(!string.IsNullOrWhiteSpace(message)){<p class="notice">@message</p>}</section>
+
+<section class="section museum-map-section" id="map">
+    <div class="eyebrow">03 — ПРОСТРАНСТВО МУЗЕЯ</div>
+    <h2>Карта виртуальных залов</h2>
+    <p>Выберите тематический зал на плане. Справа появятся его описание и экспонаты — нажмите на любой предмет, чтобы открыть подробную карточку.</p>
+    <div class="maparea museum-map">
+        <div class="floor">
+            <div class="floorlabel">ПЛАН ЭКСПОЗИЦИИ · ВИРТУАЛЬНЫЙ ЭТАЖ 01</div>
+            <div class="halls">
+                @foreach (var hall in hallNames)
+                {
+                    var hallCount = Db.Exhibits.Count(x => x.Hall == hall);
+                    <button class="hall @(selectedHall == hall ? "chosen" : "")" @onclick="() => SelectHall(hall)" aria-pressed="@(selectedHall == hall)">
+                        <b>@hall.Replace("Зал ", "")</b>
+                        <span>@HallTitle(hall)</span>
+                        <small>@hallCount @(hallCount == 1 ? "экспонат" : "экспонатов")</small>
+                    </button>
+                }
+            </div>
+            <div class="corridor"><span>ВХОД</span><b>ГЛАВНАЯ ГАЛЕРЕЯ</b><span>→</span></div>
+            <div class="map-hint">Выберите один из шести залов, чтобы исследовать его коллекцию.</div>
+        </div>
+        <aside class="hall-details">
+            <div class="eyebrow">ВЫБРАННАЯ ЗОНА</div>
+            <div class="hallnumber">@selectedHall.Replace("Зал ", "")</div>
+            <h3>@HallTitle(selectedHall)</h3>
+            <p class="hall-description">@HallDescription(selectedHall)</p>
+            <div class="hall-detail-meta"><span>ТЕМАТИКА</span><b>@HallTheme(selectedHall)</b></div>
+            <div class="hall-exhibits-title">Экспонаты зала <span>@Db.Exhibits.Count(x => x.Hall == selectedHall)</span></div>
+            <div class="hall-exhibits">
+                @foreach (var x in Db.Exhibits.Where(x => x.Hall == selectedHall).OrderBy(x => x.Id))
+                {
+                    <button class="hall-exhibit" @onclick="() => selected = x">
+                        <img src="@x.ImageUrl" alt="@x.Title" />
+                        <span><b>@x.Title</b><small>@x.Category · @x.Period</small></span>
+                        <i>↗</i>
+                    </button>
+                }
+                @if (!Db.Exhibits.Any(x => x.Hall == selectedHall))
+                {
+                    <p class="muted">В этом зале пока нет экспонатов.</p>
+                }
+            </div>
+            <button class="hall-back" @onclick="ResetHall">Вернуться к главной галерее ↗</button>
+        </aside>
+    </div>
+</section>
+
+<section class="feedback-section" id="feedback"><div><div class="eyebrow">04 — ОБРАТНАЯ СВЯЗЬ</div><h2>Музей становится лучше<br/><i>вместе с вами.</i></h2><p>Оставьте отзыв о виртуальном посещении. Отзыв публикуется от имени вошедшего посетителя.</p><b class="count">@Db.Feedbacks.Count.ToString("00") <small>отзывов посетителей</small></b></div>
+<div class="formbox"><h3>Оставить отзыв</h3>@if(visitor is null){<p>Для публикации отзыва необходимо войти в аккаунт.</p>}else{<EditForm Model="draft" OnValidSubmit="SendFeedback"><label>Оценка посещения</label><div class="stars">@for(int i=1;i<=5;i++){int n=i;<button type="button" class="star @(draft.Rating>=n?"on":"")" @onclick="()=>draft.Rating=n">★</button>}</div><label>Ваш отзыв</label><InputTextArea @bind-Value="draft.Message" placeholder="Расскажите о впечатлениях (от 5 до 1000 символов)"/><button class="button submit" type="submit">Опубликовать отзыв ↗</button></EditForm>}@if(!string.IsNullOrWhiteSpace(feedbackNotice)){<p class="message">@feedbackNotice</p>}</div></section>
+@if(Db.Feedbacks.Any()){<section class="section"><div class="eyebrow">ГОЛОСА ПОСЕТИТЕЛЕЙ</div><h2>Что говорят гости</h2><div class="reviews">@foreach(var f in Db.Feedbacks.Take(6)){<article><div class="gold">@(new string('★', f.Rating))</div><p>“@f.Message”</p><b>@f.Name</b><small>@f.Date.ToString("dd.MM.yyyy")</small></article>}</div></section>}
+
+@if(isAdmin){<section class="admin section"><div class="eyebrow">ЗАКРЫТЫЙ РАЗДЕЛ</div><h2>Панель администратора</h2><p>Вы вошли как администратор. Здесь можно управлять каталогом и экскурсиями.</p><button class="outline" @onclick="()=>isAdmin=false">Завершить сеанс администратора</button><div class="admincols"><div><h3>Добавить экспонат</h3><EditForm Model="newExhibit" OnValidSubmit="AddExhibit"><InputText @bind-Value="newExhibit.Title" placeholder="Название"/><InputText @bind-Value="newExhibit.Museum" placeholder="Музей"/><InputText @bind-Value="newExhibit.Category" placeholder="Категория"/><InputText @bind-Value="newExhibit.Hall" placeholder="Зал, например Зал 01"/><InputText @bind-Value="newExhibit.Period" placeholder="Период"/><InputText @bind-Value="newExhibit.ImageUrl" placeholder="HTTPS-ссылка изображения"/><InputTextArea @bind-Value="newExhibit.Description" placeholder="Описание"/><button class="button">Добавить экспонат</button></EditForm><div class="manage">@foreach(var x in Db.Exhibits){<div>@x.Title <button @onclick="()=>Db.RemoveExhibit(x.Id)">Удалить</button></div>}</div></div><div><h3>Добавить экскурсию</h3><EditForm Model="newTour" OnValidSubmit="AddTour"><InputText @bind-Value="newTour.Title" placeholder="Название тура"/><InputText @bind-Value="newTour.Museum" placeholder="Музей"/><InputText @bind-Value="newTour.Description" placeholder="Описание"/><InputNumber @bind-Value="newTour.Duration" placeholder="Длительность, мин"/><InputText @bind-Value="newTour.ImageUrl" placeholder="HTTPS-ссылка изображения"/><button class="button">Добавить экскурсию</button></EditForm><div class="manage">@foreach(var t in Db.Tours){<div>@t.Title <button @onclick="()=>Db.RemoveTour(t.Id)">Удалить</button></div>}</div></div></div></section>}
+else {<div class="admin-entry"><button class="outline" @onclick="()=>adminOpen=true">Вход администратора</button></div>}
+
+</main>
+
+
+@if(selected!=null){<div class="overlay" @onclick="()=>selected=null"><div class="modal" @onclick:stopPropagation="true"><button class="close" @onclick="()=>selected=null">×</button><img src="@selected.ImageUrl" alt="@selected.Title"/><div><div class="eyebrow">@selected.Museum · @selected.Hall</div><h2>@selected.Title</h2><p>@selected.Description</p><div class="meta">@selected.Category <span>@selected.Period</span></div>@if(visitor!=null){<button class="button" @onclick="()=>ToggleFavorite(selected.Id)">@(visitor.FavoriteExhibitIds.Contains(selected.Id)?"Убрать из избранного":"Добавить в избранное")</button>}</div></div></div>}
+
+@code {
+    private Visitor? visitor;
+    private bool authOpen, registerMode=true, adminOpen, isAdmin;
+    private string query="", category="", selectedHall="Зал 01", message="", feedbackNotice="";
+    private Exhibit? selected;
+    private string[] hallNames=Enumerable.Range(1,6).Select(i=>$"Зал {i:00}").ToArray();
+    private AuthData auth=new();
+    private AdminData admin=new();
+    private Feedback draft=new();
+    private Exhibit newExhibit=new(){Hall="Зал 01"};
+    private Tour newTour=new(){Duration=30};
+    private IEnumerable<Exhibit> visible => Db.Exhibits.Where(x=>(query==""||x.Title.Contains(query,StringComparison.OrdinalIgnoreCase)||x.Description.Contains(query,StringComparison.OrdinalIgnoreCase))&&(category==""||x.Category==category));
+    private sealed class AuthData { public string Name{get;set;}=""; public string Email{get;set;}=""; public string Login{get;set;}=""; public string Password{get;set;}=""; }
+    private sealed class AdminData { public string Login{get;set;}=""; public string Password{get;set;}=""; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(!firstRender)return;
+        try { var saved=await Session.GetAsync<int>("museum-visitor"); if(saved.Success) visitor=Db.GetVisitor(saved.Value); }
+        catch { await Session.DeleteAsync("museum-visitor"); }
+        StateHasChanged();
+    }
+    private async Task Authenticate()
+    {
+        try {
+            visitor=registerMode?Db.RegisterVisitor(auth.Name,auth.Email,auth.Login,auth.Password):Db.LoginVisitor(auth.Login,auth.Password);
+            await Session.SetAsync("museum-visitor",visitor.Id); authOpen=false; auth=new(); message="Вы успешно вошли в музей.";
+        } catch(ArgumentException ex){message=ex.Message;}
+    }
+    private async Task Logout(){await Session.DeleteAsync("museum-visitor");visitor=null;message="Вы вышли из аккаунта.";}
+    private void SelectHall(string hall) => selectedHall = hall;
+    private void ResetHall() => selectedHall = "Зал 01";
+    private static string HallTitle(string hall) => hall switch
+    {
+        "Зал 01" => "Древний мир",
+        "Зал 02" => "Античность",
+        "Зал 03" => "Живопись",
+        "Зал 04" => "Наука и техника",
+        "Зал 05" => "Декоративное искусство",
+        "Зал 06" => "Исторические документы",
+        _ => hall
+    };
+    private static string HallTheme(string hall) => hall switch
+    {
+        "Зал 01" => "Археология и древние цивилизации",
+        "Зал 02" => "Скульптура и античная культура",
+        "Зал 03" => "Живопись и художественные направления",
+        "Зал 04" => "Изобретения и инженерная мысль",
+        "Зал 05" => "Керамика и традиционные ремёсла",
+        "Зал 06" => "Картография и письменные источники",
+        _ => "Музейная коллекция"
+    };
+    private static string HallDescription(string hall) => hall switch
+    {
+        "Зал 01" => "Погрузитесь в мир древних цивилизаций: ритуальные предметы, украшения и свидетельства повседневной жизни прошлого.",
+        "Зал 02" => "Исследуйте античное представление о красоте через скульптуру, пропорции и выразительность человеческого образа.",
+        "Зал 03" => "Откройте разные способы видеть мир: цвет, композицию и художественные эксперименты мастеров живописи.",
+        "Зал 04" => "Проследите, как изобретательность и точная механика меняли измерение времени и развитие технологий.",
+        "Зал 05" => "Познакомьтесь с предметами декоративного искусства, орнаментами, материалами и мастерством ремесленников.",
+        "Зал 06" => "Рассмотрите карты и документы как исторические свидетельства, рассказывающие о знаниях и открытиях своей эпохи.",
+        _ => "Выберите зал, чтобы познакомиться с его тематической коллекцией."
+    };
+    private void SetRegister() { registerMode = true; message = ""; }
+    private void SetLogin() { registerMode = false; message = ""; }
+    private void AdminLogin() { if (Db.IsAdmin(admin.Login, admin.Password)) { isAdmin = true; adminOpen = false; admin = new(); message = "Доступ администратора открыт."; } else message = "Неверные учётные данные администратора."; }
+    private void FavoriteClick(int id)
+    {
+        if (visitor is null)
+        {
+            registerMode = false;
+            authOpen = true;
+            message = "Войдите в аккаунт, чтобы сохранять экспонаты в избранное.";
+            return;
+        }
+        ToggleFavorite(id);
+    }
+    private void ToggleFavorite(int id){if(visitor==null)return;try{Db.ToggleFavorite(visitor.Id,id);visitor=Db.GetVisitor(visitor.Id);}catch(ArgumentException ex){message=ex.Message;}}
+    private void Plan(int id){if(visitor==null){message="Сначала войдите или зарегистрируйтесь, чтобы сохранить личный план.";authOpen=true;return;}try{Db.PlanTour(visitor.Id,id);visitor=Db.GetVisitor(visitor.Id);message="Экскурсия добавлена в ваш личный план.";}catch(ArgumentException ex){message=ex.Message;}}
+    private void CancelTour(int id){if(visitor==null)return;Db.CancelTour(visitor.Id,id);visitor=Db.GetVisitor(visitor.Id);}
+    private void SendFeedback(){if(visitor==null)return;try{draft.VisitorId=visitor.Id;Db.AddFeedback(draft);draft=new Feedback();feedbackNotice="Спасибо! Ваш отзыв опубликован."; }catch(ArgumentException ex){feedbackNotice=ex.Message;}}
+    private void AddExhibit(){try{Db.AddExhibit(newExhibit);newExhibit=new Exhibit(){Hall="Зал 01"};message="Экспонат добавлен.";}catch(ArgumentException ex){message=ex.Message;}}
+    private void AddTour(){try{Db.AddTour(newTour);newTour=new Tour(){Duration=30};message="Экскурсия добавлена.";}catch(ArgumentException ex){message=ex.Message;}}
+}

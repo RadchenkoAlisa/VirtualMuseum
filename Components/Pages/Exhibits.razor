@@ -1,0 +1,12 @@
+@page "/exhibits"
+@rendermode InteractiveServer
+@inject MuseumService Db
+<PageTitle>Коллекция — Виртуальный музей</PageTitle>
+<main class="inner-page">
+    <div class="eyebrow">01 — КОЛЛЕКЦИЯ МУЗЕЯ</div><h1>Исследуйте коллекцию</h1>
+    <p class="lead">Поиск по фондам музея. Откройте карточку предмета, чтобы узнать его историю и перейти к залу, где он представлен.</p>
+    <div class="catalog-tools"><input @bind="query" @bind:event="oninput" placeholder="Название, эпоха или описание..."/><select @bind="category"><option value="">Все категории</option>@foreach(var c in Db.Exhibits.Select(x=>x.Category).Distinct().OrderBy(x=>x)){<option>@c</option>}</select><select @bind="hall"><option value="">Все залы</option>@foreach(var h in Db.Exhibits.Select(x=>x.Hall).Distinct().OrderBy(x=>x)){<option>@h</option>}</select></div>
+    <div class="catalog-grid">@foreach(var e in Filtered){<article class="catalog-card"><a href="/exhibit/@e.Id" class="catalog-image"><img src="@e.ImageUrl" alt="@e.Title"/><span>ОТКРЫТЬ ↗</span></a><div class="catalog-info"><div class="meta">@e.Category <span>@e.Period</span></div><h2><a href="/exhibit/@e.Id">@e.Title</a></h2><p>@e.Description</p><div class="catalog-bottom"><span>@e.Hall</span><a href="/virtual-tour?hall=@Uri.EscapeDataString(e.Hall)">Посетить зал →</a></div></div></article>}</div>
+    @if(!Filtered.Any()){<div class="empty">Ничего не найдено. Попробуйте изменить параметры поиска.</div>}
+</main>
+@code { private string query="", category="", hall=""; private IEnumerable<Exhibit> Filtered => Db.Exhibits.Where(e=>(string.IsNullOrWhiteSpace(query)||$"{e.Title} {e.Description} {e.Period}".Contains(query,StringComparison.OrdinalIgnoreCase))&&(category==""||e.Category==category)&&(hall==""||e.Hall==hall)); }

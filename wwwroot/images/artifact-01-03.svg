@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#294235"/><stop offset="1" stop-color="#14251e"/></linearGradient><radialGradient id="glow"><stop stop-color="#d2c19a" stop-opacity=".22"/><stop offset="1" stop-color="#d2c19a" stop-opacity="0"/></radialGradient></defs>
+<rect width="400" height="300" rx="8" fill="url(#bg)"/><circle cx="200" cy="150" r="145" fill="url(#glow)"/>
+<path d="M20 20h360v260H20z" fill="none" stroke="#d2c19a" stroke-opacity=".35" stroke-width="2"/>
+<g><circle cx="200" cy="165" r="95" fill="none" stroke="#d2c19a" stroke-width="8"/><path d="M200 75 225 165 200 255 175 165Z" fill="none" stroke="#d2c19a" stroke-width="7"/><path d="M105 165h190M200 70v190" stroke="#d2c19a" stroke-width="3"/></g>
+<text x="200" y="278" text-anchor="middle" fill="#e8dcc2" font-family="Georgia,serif" font-size="12" letter-spacing="2">MUSEUM · 01-03</text></svg>

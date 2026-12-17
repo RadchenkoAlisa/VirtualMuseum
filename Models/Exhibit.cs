@@ -1,0 +1,2 @@
+namespace VirtualMuseum.Models;
+public class Exhibit { public int Id{get;set;} public string Title{get;set;}=""; public string Museum{get;set;}=""; public string Category{get;set;}=""; public string Period{get;set;}=""; public string Hall{get;set;}="Зал 01"; public string Description{get;set;}=""; public string ImageUrl{get;set;}=""; }

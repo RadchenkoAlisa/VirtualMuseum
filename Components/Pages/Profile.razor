@@ -1,0 +1,15 @@
+@page "/profile"
+@rendermode InteractiveServer
+@inject MuseumService Db
+@inject ProtectedSessionStorage Session
+<PageTitle>Мой музей — Виртуальный музей</PageTitle>
+<main class="inner-page"><div class="eyebrow">04 — ЛИЧНЫЙ КАБИНЕТ</div><h1>Мой музей</h1>
+@if(visitor is null){<div class="profile-locked"><h2>Ваше музейное пространство ждёт вас</h2><p>Войдите или зарегистрируйтесь на главной странице, чтобы сохранять избранное, планировать экскурсии и отслеживать прогресс виртуального посещения.</p><a class="button" href="/">Перейти на главную ↗</a></div>}else{
+<div class="profile-welcome"><div><span class="eyebrow">ДОБРО ПОЖАЛОВАТЬ</span><h2>@visitor.Name</h2><p>@visitor.Email · участник музея с @visitor.RegisteredAt.ToString("dd.MM.yyyy")</p></div><a class="outline-button" href="/virtual-tour">Продолжить посещение ↗</a></div>
+<div class="profile-stats"><div><b>@visitor.VisitedExhibitIds.Count</b><span>осмотрено экспонатов</span></div><div><b>@visitor.FavoriteExhibitIds.Count</b><span>в избранном</span></div><div><b>@visitor.PlannedTourIds.Count</b><span>экскурсий в плане</span></div></div>
+<section class="profile-section"><div class="section-title-row"><h2>Мои посещения</h2><a href="/virtual-tour">Продолжить виртуальный тур →</a></div><div class="profile-exhibits">@foreach(var e in Db.Exhibits.Where(x=>visitor.VisitedExhibitIds.Contains(x.Id))){<a href="/exhibit/@e.Id"><img src="@e.ImageUrl"/><span><b>@e.Title</b><small>@e.Hall · Осмотрен</small></span></a>}@if(visitor.VisitedExhibitIds.Count==0){<p class="muted">Вы ещё не отметили осмотренные экспонаты. Откройте виртуальный тур и нажимайте «Отметить осмотренным».</p>}</div></section>
+<section class="profile-section"><div class="section-title-row"><h2>Избранное</h2><a href="/exhibits">Вся коллекция →</a></div><div class="profile-exhibits">@foreach(var e in Db.Exhibits.Where(x=>visitor.FavoriteExhibitIds.Contains(x.Id))){<a href="/exhibit/@e.Id"><img src="@e.ImageUrl"/><span><b>@e.Title</b><small>@e.Category</small></span></a>}@if(visitor.FavoriteExhibitIds.Count==0){<p class="muted">Добавляйте интересные предметы в избранное из карточек экспонатов.</p>}</div></section>
+<section class="profile-section"><div class="section-title-row"><h2>Мой план экскурсий</h2><a href="/tours">Все экскурсии →</a></div>@foreach(var t in Db.Tours.Where(x=>visitor.PlannedTourIds.Contains(x.Id))){<div class="profile-tour"><span><b>@t.Title</b><small>@t.Duration минут · @t.Museum</small></span><button @onclick="()=>Cancel(t.Id)">Убрать из плана</button></div>}@if(visitor.PlannedTourIds.Count==0){<p class="muted">План пока пуст. Выберите экскурсию в разделе «Экскурсии».</p>}</section>
+}
+</main>
+@code { private Visitor? visitor; protected override async Task OnInitializedAsync(){try{var s=await Session.GetAsync<int>("museum-visitor");if(s.Success)visitor=Db.GetVisitor(s.Value);}catch{}} private void Cancel(int id){if(visitor is null)return;Db.CancelTour(visitor.Id,id);visitor=Db.GetVisitor(visitor.Id);} }

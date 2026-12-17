@@ -1,0 +1,67 @@
+@page "/login"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject MuseumService Db
+@inject ProtectedSessionStorage Session
+@inject NavigationManager Navigation
+<PageTitle>Вход и регистрация — Виртуальный музей</PageTitle>
+
+<main class="inner-page login-page">
+    <a class="back-link" href="/">← На главную</a>
+    <section class="auth-panel login-card">
+        <div class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО ПОСЕТИТЕЛЯ</div>
+        <div class="tabs">
+            <button type="button" class="@(!registerMode ? "active" : "")" @onclick="ShowLogin">Вход</button>
+            <button type="button" class="@(registerMode ? "active" : "")" @onclick="ShowRegister">Регистрация</button>
+        </div>
+        <h1>@(registerMode ? "Создать аккаунт" : "С возвращением в музей")</h1>
+        <p>@(registerMode ? "Зарегистрируйтесь, чтобы сохранять избранное и прогресс посещения." : "Войдите, чтобы продолжить своё музейное путешествие.")</p>
+        <EditForm Model="form" OnValidSubmit="Submit">
+            @if (registerMode)
+            {
+                <label>Имя<InputText @bind-Value="form.Name" placeholder="Ваше имя" /></label>
+                <label>E-mail<InputText @bind-Value="form.Email" type="email" placeholder="name@example.com" /></label>
+            }
+            <label>Логин<InputText @bind-Value="form.Login" autocomplete="username" placeholder="Ваш логин" /></label>
+            <label>Пароль<InputText @bind-Value="form.Password" type="password" autocomplete="@(registerMode ? "new-password" : "current-password")" placeholder="Пароль" /></label>
+            <button class="button login-submit" type="submit">@(registerMode ? "Зарегистрироваться" : "Войти в музей") ↗</button>
+        </EditForm>
+        @if (!string.IsNullOrWhiteSpace(note))
+        {
+            <p class="message">@note</p>
+        }
+        <div class="login-footnote">После входа вы сможете добавлять экспонаты в избранное, планировать экскурсии и сохранять историю осмотра.</div>
+    </section>
+</main>
+
+@code {
+    private bool registerMode;
+    private string note = "";
+    private AuthForm form = new();
+    private sealed class AuthForm
+    {
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Login { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    private void ShowLogin() { registerMode = false; note = ""; }
+    private void ShowRegister() { registerMode = true; note = ""; }
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(form.Login) || string.IsNullOrWhiteSpace(form.Password))
+                throw new ArgumentException("Введите логин и пароль.");
+            var visitor = registerMode
+                ? Db.RegisterVisitor(form.Name, form.Email, form.Login, form.Password)
+                : Db.LoginVisitor(form.Login, form.Password);
+            await Session.SetAsync("museum-visitor", visitor.Id);
+            Navigation.NavigateTo("/profile", forceLoad: true);
+        }
+        catch (ArgumentException ex) { note = ex.Message; }
+        catch (Exception) { note = "Не удалось сохранить сеанс. Обновите страницу и попробуйте ещё раз."; }
+    }
+}

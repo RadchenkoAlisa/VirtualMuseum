@@ -1,0 +1,9 @@
+@page "/tours"
+@rendermode InteractiveServer
+@inject MuseumService Db
+@inject ProtectedSessionStorage Session
+<PageTitle>Экскурсии — Виртуальный музей</PageTitle>
+<main class="inner-page"><div class="eyebrow">03 — КУРАТОРСКИЕ МАРШРУТЫ</div><h1>Экскурсии по музею</h1><p class="lead">Выберите тематический маршрут. Каждый тур ведёт через связанные залы и помогает изучить коллекцию последовательно.</p>
+<div class="tour-list-grid">@foreach(var t in Db.Tours){<article class="tour-feature"><img src="@t.ImageUrl" alt="@t.Title"/><div class="tour-feature-body"><div class="meta">@t.Museum <span>@t.Duration МИНУТ</span></div><h2>@t.Title</h2><p>@t.Description</p><div class="tour-route"><span>МАРШРУТ</span><b>@TourRoute(t.Id)</b></div><a class="button" href="/virtual-tour?hall=@Uri.EscapeDataString(TourStartHall(t.Id))">Начать виртуальную экскурсию ↗</a><button class="outline-button" @onclick="()=>Plan(t.Id)">@(planned.Contains(t.Id)?"✓ Добавлено в мой план":"Добавить в мой план")</button></div></article>}</div>
+@if(!string.IsNullOrWhiteSpace(note)){<p class="notice">@note</p>}</main>
+@code { private int? visitorId; private HashSet<int> planned=new(); private string note=""; protected override async Task OnInitializedAsync(){try{var s=await Session.GetAsync<int>("museum-visitor");if(s.Success){visitorId=s.Value;planned=Db.GetVisitor(s.Value)?.PlannedTourIds.ToHashSet()??new();}}catch{}} private void Plan(int id){if(visitorId is null){note="Чтобы сохранить личный план, сначала войдите или зарегистрируйтесь на главной странице.";return;}Db.PlanTour(visitorId.Value,id);planned=Db.GetVisitor(visitorId.Value)?.PlannedTourIds.ToHashSet()??new();note="Экскурсия сохранена в вашем личном плане.";} private static string TourStartHall(int id)=>id switch{1=>"Зал 01",2=>"Зал 03",3=>"Зал 04",_=>"Зал 01"}; private static string TourRoute(int id)=>id switch{1=>"Залы 01 → 02 → 06",2=>"Залы 03 → 05",3=>"Залы 04 → 02",_=>"Главная галерея"}; }
